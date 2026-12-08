@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e1f22">
+  <title>GuildChat — Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1e1f22;
+      --panel: #2b2d31;
+      --panel-dark: #232428;
+      --panel-deep: #1a1b1e;
+      --hover: #35373c;
+      --muted: #949ba4;
+      --text: #dbdee1;
+      --accent: #5865f2;
+      --green: #23a559;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; min-height: 480px; overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { display: flex; width: 100%; height: 100%; }
+    .servers { width: 72px; flex: 0 0 72px; background: var(--panel-deep); padding: 12px 0; display: flex; align-items: center; flex-direction: column; gap: 9px; }
+    .server, .home { width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 750; cursor: pointer; transition: border-radius .15s, background .15s; }
+    .home { color: white; background: var(--accent); font-size: 19px; }
+    .server { background: var(--panel); font-size: 17px; position: relative; }
+    .server:hover, .server.active { border-radius: 16px; background: var(--accent); }
+    .server.active::before { content: ""; position: absolute; left: -12px; width: 4px; height: 32px; border-radius: 0 5px 5px 0; background: white; }
+    .server-sep { width: 32px; height: 2px; border-radius: 2px; background: #35363c; }
+    .add-server { color: #23a559; font-size: 24px; }
+    .sidebar { width: 240px; flex: 0 0 240px; display: flex; flex-direction: column; background: var(--panel); }
+    .server-title { height: 49px; padding: 0 16px; border-bottom: 1px solid #222327; display: flex; align-items: center; font-weight: 750; box-shadow: 0 1px 3px #0002; }
+    .channels { padding: 18px 8px; overflow: auto; }
+    .category { padding: 0 8px 7px; color: var(--muted); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+    .channel { width: 100%; border: 0; background: transparent; padding: 7px 9px; border-radius: 5px; color: var(--muted); text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .channel:hover, .channel.active { background: #3f4147; color: white; }
+    .hash { font-size: 19px; color: #888d96; line-height: 1; }
+    .voice { margin-top: 3px; }
+    .user-card { margin-top: auto; height: 58px; background: #232428; display: flex; align-items: center; gap: 9px; padding: 8px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; flex: 0 0 34px; display: grid; place-items: center; color: white; font-weight: 700; background: #e69555; position: relative; }
+    .avatar.purple { background: #8d78d6; }
+    .avatar.blue { background: #5298d4; }
+    .avatar.pink { background: #d66b9c; }
+    .avatar.green { background: #4aab7a; }
+    .avatar::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid #232428; border-radius: 50%; background: var(--green); }
+    .user-name { font-weight: 650; font-size: 13px; }
+    .user-tag { font-size: 11px; color: var(--muted); }
+    .user-controls { margin-left: auto; color: var(--muted); display: flex; gap: 10px; font-size: 17px; }
+    .main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .topbar { height: 49px; flex: 0 0 49px; border-bottom: 1px solid #17181a; display: flex; align-items: center; padding: 0 16px; gap: 9px; box-shadow: 0 1px 3px #0002; }
+    .topbar .hash { font-size: 22px; }
+    .topic { color: var(--muted); border-left: 1px solid #3b3d42; margin-left: 7px; padding-left: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions { margin-left: auto; display: flex; gap: 18px; color: #b5bac1; font-size: 18px; }
+    .notice { margin: 12px 16px 0; padding: 8px 11px; border: 1px solid #3d4149; border-radius: 7px; color: #b8bdc5; background: #25272b; font-size: 12px; }
+    .notice strong { color: white; }
+    .chat { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 20px; }
+    .welcome { padding: 18px 0 13px; border-bottom: 1px solid #393b40; margin-bottom: 15px; }
+    .welcome-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #3b3d43; font-size: 24px; margin-bottom: 9px; }
+    .welcome h1 { margin: 0 0 3px; color: white; font-size: 25px; }
+    .welcome p { margin: 0; color: var(--muted); }
+    .message { display: flex; gap: 12px; padding: 7px 0; }
+    .message:hover { background: #222327; margin-left: -10px; margin-right: -10px; padding-left: 10px; padding-right: 10px; }
+    .message .avatar { width: 40px; height: 40px; flex-basis: 40px; cursor: default; }
+    .message .avatar::after { display: none; }
+    .message-head { display: flex; align-items: baseline; gap: 8px; }
+    .author { color: white; font-weight: 650; }
+    .time { color: #8c929b; font-size: 11px; }
+    .message-text { margin-top: 2px; overflow-wrap: anywhere; }
+    .composer-wrap { padding: 0 20px 20px; }
+    .composer { min-height: 46px; display: flex; align-items: center; gap: 12px; background: #383a40; border-radius: 8px; padding: 0 13px; }
+    .composer button { border: 0; background: transparent; color: #b5bac1; cursor: pointer; font-size: 21px; padding: 0; }
+    .composer input { flex: 1; min-width: 0; color: white; background: transparent; outline: 0; border: 0; padding: 13px 0; }
+    .composer input::placeholder { color: #9da2aa; }
+    .send { color: #949ba4 !important; font-size: 14px !important; font-weight: 700; }
+    .send.ready { color: #aeb5ff !important; }
+    .members { width: 220px; flex: 0 0 220px; background: var(--bg); padding: 22px 10px; overflow: auto; }
+    .member-group { color: var(--muted); padding: 0 8px 9px; font-size: 11px; text-transform: uppercase; font-weight: 750; }
+    .member { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 5px; color: #c4c8ce; }
+    .member .avatar { width: 30px; height: 30px; flex-basis: 30px; font-size: 12px; }
+    .member .avatar::after { border-color: var(--bg); }
+    .member-name { font-weight: 550; }
+    .mobile-menu { display: none; }
+    @media (max-width: 900px) { .members { display: none; } }
+    @media (max-width: 620px) {
+      .servers { width: 58px; flex-basis: 58px; }
+      .server, .home { width: 40px; height: 40px; }
+      .server.active::before { left: -9px; }
+      .sidebar { width: 184px; flex-basis: 184px; }
+      .topic, .top-actions .hide-small { display: none; }
+      .chat { padding-left: 13px; padding-right: 13px; }
+      .composer-wrap { padding-left: 12px; padding-right: 12px; }
+    }
+    @media (max-width: 440px) {
+      .sidebar { display: none; }
+      .servers { width: 54px; flex-basis: 54px; }
+      .mobile-menu { display: inline; border: 0; color: var(--muted); background: transparent; font-size: 20px; }
+      .notice { margin-left: 10px; margin-right: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <nav class="servers" aria-label="Servers">
+      <button class="home" title="Home" aria-label="Home">G</button>
+      <div class="server-sep"></div>
+      <button class="server active" title="Campfire Club">🏕️</button>
+      <button class="server" title="Pixel Pals">🎮</button>
+      <button class="server" title="Study Corner">📚</button>
+      <div class="server-sep"></div>
+      <button class="server add-server" title="Add a demo server" aria-label="Add a demo server">+</button>
+    </nav>
+
+    <aside class="sidebar">
+      <div class="server-title">Campfire Club <span style="margin-left:auto;color:#b5bac1">⌄</span></div>
+      <div class="channels">
+        <div class="category">Text channels</div>
+        <button class="channel active" data-channel="general"><span class="hash">#</span> general</button>
+        <button class="channel" data-channel="introductions"><span class="hash">#</span> introductions</button>
+        <button class="channel" data-channel="screenshots"><span class="hash">#</span> screenshots</button>
+        <button class="channel" data-channel="bot-playground"><span class="hash">#</span> bot-playground</button>
+        <div class="category voice" style="margin-top:22px">Voice channels</div>
+        <button class="channel"><span>🔊</span> Campfire</button>
+        <button class="channel"><span>🔊</span> Quiet room</button>
+      </div>
+      <div class="user-card">
+        <div class="avatar purple">Y</div>
+        <div><div class="user-name">You</div><div class="user-tag">Demo mode</div></div>
+        <div class="user-controls" aria-label="User settings"><span title="Mute (visual only)">🎙</span><span title="Settings (visual only)">⚙</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" aria-label="Menu">☰</button>
+        <span class="hash">#</span><strong id="channel-title">general</strong>
+        <span class="topic">A cozy corner of the internet. Be kind and have fun!</span>
+        <div class="top-actions"><span title="Threads (visual only)">▤</span><span class="hide-small" title="Notifications (visual only)">♧</span><span class="hide-small" title="Pinned messages (visual only)">⚑</span><span title="Search (visual only)">⌕</span></div>
+      </header>
+      <div class="notice"><strong>Demo app</strong> · A fictional chat UI, not affiliated with Discord. Messages stay in this page and aren't sent anywhere.</div>
+      <section class="chat" id="chat" aria-live="polite">
+        <div class="welcome"><div class="welcome-icon">#</div><h1>Welcome to #general!</h1><p>This is the beginning of the <strong>Campfire Club</strong> channel.</p></div>
+        <div id="messages">
+          <article class="message"><div class="avatar blue">M</div><div><div class="message-head"><span class="author">Milo</span><time class="time">Today at 9:14 AM</time></div><div class="message-text">Morning everyone! What are you all up to today? ☀️</div></div></article>
+          <article class="message"><div class="avatar pink">J</div><div><div class="message-head"><span class="author">Jules</span><time class="time">Today at 9:16 AM</time></div><div class="message-text">Working on a tiny game prototype. Finally got the jump animation feeling right!</div></div></article>
+          <article class="message"><div class="avatar green">K</div><div><div class="message-head"><span class="author">Kai</span><time class="time">Today at 9:18 AM</time></div><div class="message-text">That’s awesome. Share a clip when you're ready 👀</div></div></article>
+          <article class="message"><div class="avatar">R</div><div><div class="message-head"><span class="author">Rory</span><time class="time">Today at 9:21 AM</time></div><div class="message-text">I brought snacks for the virtual campfire 🍪</div></div></article>
+        </div>
+      </section>
+      <div class="composer-wrap">
+        <form class="composer" id="message-form">
+          <button type="button" title="Add attachment (demo only)" aria-label="Add attachment">＋</button>
+          <input id="message-input" autocomplete="off" maxlength="500" placeholder="Message #general" aria-label="Write a message">
+          <button type="button" title="Emoji (demo only)" aria-label="Emoji">☺</button>
+          <button class="send" id="send-button" type="submit" aria-label="Send message">Send</button>
+        </form>
+      </div>
+    </main>
+
+    <aside class="members">
+      <div class="member-group">Online — 4</div>
+      <div class="member"><div class="avatar blue">M</div><span class="member-name">Milo</span></div>
+      <div class="member"><div class="avatar pink">J</div><span class="member-name">Jules</span></div>
+      <div class="member"><div class="avatar green">K</div><span class="member-name">Kai</span></div>
+      <div class="member"><div class="avatar">R</div><span class="member-name">Rory</span></div>
+      <div class="member-group" style="margin-top:22px">Offline — 2</div>
+      <div class="member" style="opacity:.55"><div class="avatar purple">S</div><span class="member-name">Sam</span></div>
+      <div class="member" style="opacity:.55"><div class="avatar">A</div><span class="member-name">Avery</span></div>
+    </aside>
+  </div>
+  <script>
+    const input = document.getElementById('message-input');
+    const form = document.getElementById('message-form');
+    const messages = document.getElementById('messages');
+    const chat = document.getElementById('chat');
+    const sendButton = document.getElementById('send-button');
+    const channelTitle = document.getElementById('channel-title');
+    input.addEventListener('input', () => sendButton.classList.toggle('ready', input.value.trim().length > 0));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      const article = document.createElement('article');
+      article.className = 'message';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar purple';
+      avatar.textContent = 'Y';
+      const body = document.createElement('div');
+      const head = document.createElement('div');
+      head.className = 'message-head';
+      const author = document.createElement('span');
+      author.className = 'author';
+      author.textContent = 'You';
+      const time = document.createElement('time');
+      time.className = 'time';
+      time.textContent = 'Just now';
+      const content = document.createElement('div');
+      content.className = 'message-text';
+      content.textContent = text;
+      head.append(author, time);
+      body.append(head, content);
+      article.append(avatar, body);
+      messages.append(article);
+      input.value = '';
+      sendButton.classList.remove('ready');
+      chat.scrollTop = chat.scrollHeight;
+      input.focus();
+    });
+    document.querySelectorAll('.channel[data-channel]').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.channel[data-channel]').forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      const name = button.dataset.channel;
+      channelTitle.textContent = name;
+      input.placeholder = `Message #${name}`;
+    }));
+    document.querySelectorAll('.server:not(.add-server), .home').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.server').forEach(item => item.classList.remove('active'));
+      if (button.classList.contains('server')) button.classList.add('active');
+    }));
+    document.querySelector('.add-server').addEventListener('click', () => alert('This is a local demo. Server creation is not connected.'));
+  </script>
+</body>
+</html>
