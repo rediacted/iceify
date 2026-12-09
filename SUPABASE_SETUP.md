@@ -1,40 +1,37 @@
-# Set up GuildChat's free backend
+# Iceify setup
 
-GuildChat is a static website hosted by GitHub Pages with a Supabase backend. The backend adds real email/password accounts, a shared member list, persistent messages, and live message updates. This is a small-community starter, not a finished production-scale chat service.
+Iceify is a Discord-inspired browser community chat built with a static website and Supabase. It includes email/password accounts, multiple servers, invite-code joining, text channels, member lists, and live text messages.
 
-## 1. Create a Supabase project
+## 1. Update the Supabase database
 
-1. Sign in at [supabase.com](https://supabase.com/) and create a project on the Free plan.
-2. Save the database password privately; it is not needed in this website.
-3. In the project dashboard, open **SQL Editor**, create a query, paste in [`supabase/schema.sql`](supabase/schema.sql), and run it.
-4. Open **Project Settings → API** (or **Data API**, depending on the dashboard layout). Copy the **Project URL** and the **anon / publishable key**.
+Open your Supabase project → **SQL Editor** → **New query**. Paste the complete contents of [supabase/schema.sql](supabase/schema.sql) and run it.
 
-## 2. Connect the website
+This upgrades the original GuildChat schema. Existing profiles and messages are preserved, and existing messages are placed in **Campfire Club → #general**. On a fresh project, the first account creates the starter server and becomes its owner. New accounts automatically join the starter community.
 
-Edit the two configuration values near the top of `index.html`:
+## 2. Supabase keys
 
-```js
-const SUPABASE_URL='YOUR_SUPABASE_PROJECT_URL';
-const SUPABASE_ANON_KEY='YOUR_SUPABASE_ANON_KEY';
-```
+The project URL and browser-safe publishable key are configured near the top of index.html. To connect a different Supabase project, use the project's URL and anon / publishable key from **Project Settings → API**.
 
-Replace them with your project's URL and anon/publishable key, commit the change, and wait for GitHub Pages to redeploy. The anon/publishable key is intended for browser use; Row Level Security policies in the SQL limit what signed-in users can do.
+A publishable key is designed for browser use. **Never put a service_role key or Supabase secret key in index.html, GitHub, or any public client-side file.**
 
-**Never put a Supabase `service_role` or secret key in `index.html`, GitHub, or any public client-side code.** If one was exposed, rotate it in Supabase immediately.
+## 3. Publish the website
 
-## 3. Try it
+The site is a static index.html and can run on GitHub Pages. In GitHub, open **Settings → Pages**, select the main branch and root folder, and save. Configure the published Pages URL and allowed redirect URL in Supabase Authentication settings. New users may need to confirm their email before signing in if email confirmation is enabled.
 
-Visit your GitHub Pages URL, create an account, and sign in. If email confirmation is enabled, confirm the account using the link Supabase emails you. Open the site in another browser or ask a friend to create an account to test shared chat and realtime updates.
+## 4. Use Iceify
 
-The **G** button opens the home screen. The Campfire Club server and `#general` are the shared community chat. The members list is populated from real accounts, not demo people.
+- Create an account or sign in.
+- Create a server with the **+** button.
+- Use **Invite** to copy the server's invite code.
+- Friends can select the join button and enter that code.
+- Server owners can create text channels with the **+** beside Text channels.
+- Messages are stored in Supabase and delivered live to users in the channel.
+- Change your display name or sign out from the bottom-left user panel.
 
-## Free-plan notes
+## Current scope
 
-Supabase has a Free plan, but free quotas and terms can change. Projects on free tiers may have resource limits or pause after inactivity; check the current Supabase pricing page and dashboard before relying on it. GitHub Pages is also free for eligible public repositories. Neither provider guarantees unlimited use or uptime on a free plan.
+This is a functional text-chat starter, not a complete Discord replacement. Voice/video calls, screen sharing, file uploads, push notifications, direct messages, moderation tools, and a full roles/permissions management interface are not included yet. Add moderation, reporting, rate limits, backups, and appropriate privacy policies before opening a large public community.
 
-## Current limitations
+## Security notes
 
-- This starter has one public-to-signed-in-members channel; there are no DMs, invites, moderation tools, file uploads, or voice calls yet.
-- Email/password is handled by Supabase Auth. Configure email confirmation and allowed redirect URLs in the Supabase Auth settings if signup links do not return to your Pages domain.
-- The website loads Supabase JS from jsDelivr, so users need an internet connection and the CDN must be available.
-- Use the Supabase dashboard to review accounts and delete unwanted messages. Apply moderation, rate limiting, abuse reporting, and privacy/legal policies before inviting a large public audience.
+Supabase Auth handles passwords and sessions. PostgreSQL Row Level Security protects server, channel, and message access. The browser uses only the publishable key; authorization is enforced by database policies and the join_server_by_code function. Keep Supabase service-role and secret keys private.
