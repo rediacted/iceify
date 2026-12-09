@@ -63,10 +63,21 @@ $$;
 create or replace function public.is_server_admin(p_server_id uuid)
 returns boolean language sql stable security definer
 set search_path=''
-as $$
+as $
   select exists(select 1 from public.server_members
     where server_id=p_server_id and user_id=auth.uid() and role in ('owner','admin'));
-$$;
+$;
+
+create or replace function public.can_view_profile(p_profile_id uuid)
+returns boolean language sql stable security definer
+set search_path=''
+as $
+  select p_profile_id=(select auth.uid()) or exists(
+    select 1 from public.server_members mine
+    join public.server_members theirs on theirs.server_id=mine.server_id
+    where mine.user_id=(select auth.uid()) and theirs.user_id=p_profile_id
+  );
+$;
 
 create or replace function public.create_server_defaults()
 returns trigger language plpgsql security definer
@@ -179,7 +190,7 @@ drop policy if exists "Users can edit their own profile" on public.profiles;
 drop policy if exists profiles_read_authenticated on public.profiles;
 drop policy if exists profiles_update_own on public.profiles;
 create policy profiles_read_authenticated on public.profiles
-for select to authenticated using(true);
+for select to authenticated using(public.can_view_profile(id));
 create policy profiles_update_own on public.profiles
 for update to authenticated using(auth.uid()=id) with check(auth.uid()=id);
 
@@ -244,6 +255,15 @@ grant select,insert,update,delete on public.channels to authenticated;
 grant select,insert,update,delete on public.messages to authenticated;
 grant execute on function public.is_server_member(uuid) to authenticated;
 grant execute on function public.is_server_admin(uuid) to authenticated;
+revoke all on function public.is_server_member(uuid) from public,anon;
+revoke all on function public.is_server_admin(uuid) from public,anon;
+revoke all on function public.can_view_profile(uuid) from public,anon;
+revoke all on function public.create_server_defaults() from public,anon,authenticated;
+revoke all on function public.create_profile_for_new_user() from public,anon,authenticated;
+revoke all on function public.join_server_by_code(text) from public,anon;
+grant execute on function public.is_server_member(uuid) to authenticated;
+grant execute on function public.is_server_admin(uuid) to authenticated;
+grant execute on function public.can_view_profile(uuid) to authenticated;
 grant execute on function public.join_server_by_code(text) to authenticated;
 grant usage,select on all sequences in schema public to authenticated;
 
